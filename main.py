@@ -105,21 +105,24 @@ class App:
 
         nav = tk.Frame(header, bg=CREAM)
         nav.pack(side="right")
-        pages = tk.Frame(self.root, bg=CREAM)
+        style = ttk.Style(self.root)
+        style.layout("Pages.TNotebook.Tab", [])
+        style.configure("Pages.TNotebook", tabmargins=0, borderwidth=0, background=CREAM)
+        pages = ttk.Notebook(self.root, style="Pages.TNotebook")
+        self.page_stack = pages
         pages.pack(fill="both", expand=True, padx=28, pady=(0, 12))
-        pages.columnconfigure(0, weight=1)
-        pages.rowconfigure(0, weight=1)
         self.page = tk.StringVar(self.root, value="Focus")
+        self.current_page = None
         focus = tk.Frame(pages, bg=CREAM)
         mood = tk.Frame(pages, bg=CREAM)
         journal_page = tk.Frame(pages, bg=CREAM)
         companion = tk.Frame(pages, bg=CREAM)
         self.pages = {"Focus": focus, "Tasks": journal_page,
                       "Mood & music": mood, "Companion": companion}
-        for title in self.pages:
+        for title, panel in self.pages.items():
+            pages.add(panel, text=title)
             ttk.Radiobutton(nav, text=title, value=title, variable=self.page,
                             style="Nav.TRadiobutton", command=self.show_page).pack(side="left", padx=2)
-        self.show_page()
         focus.columnconfigure(0, weight=3, uniform="focus")
         focus.columnconfigure(1, weight=2, uniform="focus")
         focus.rowconfigure(0, weight=1)
@@ -188,17 +191,20 @@ class App:
         self.cat_hint = tk.Label(self.root, bg=CREAM, fg=MUTED)
         self.cat_hint.pack(anchor="w", padx=28, pady=(0, 10))
         self.update_cat_hint()
-        self.update_screen()
+        self.show_page()
+        self.update_cat_view()
 
     def show_page(self):
-        for title, page in self.pages.items():
-            if title == self.page.get():
-                page.grid(row=0, column=0, sticky="nsew")
-            else:
-                page.grid_remove()
-        if self.page.get() == "Tasks":
+        title = self.page.get()
+        if title == self.current_page:
+            return
+        self.page_stack.select(self.pages[title])
+        self.current_page = title
+        if title == "Tasks":
             self.journal_panel.refresh_tasks()
             self.journal_panel.refresh_summary()
+        elif title == "Focus":
+            self.update_timer_view()
 
     def open_dashboard(self):
         self.root.deiconify()
@@ -310,7 +316,9 @@ class App:
             self.break_preview.set(preview)
         self.mood_panel.show_mood(value if group == "mood" else None)
         choices = {"sleep": "Sleep", "play": "Yarn ball", "mix": "Alternate", "idle": "None"}
-        self.break_hint.config(text=f"Break activity: {choices.get(self.activity.get(), 'None')}")
+        hint = f"Break activity: {choices.get(self.activity.get(), 'None')}"
+        if self.break_hint.cget("text") != hint:
+            self.break_hint.config(text=hint)
 
     def celebrate_task(self):
         self.celebration_until = monotonic() + 2.5
@@ -432,14 +440,21 @@ class App:
         return elapsed
 
     def count_down(self):
-        """Refresh elapsed time without relying on Tk's callback frequency."""
+        """Refresh the timer and companion when elapsed time changes them."""
         if self.advance_clock():
-            self.update_screen()
-            if self.page.get() == "Tasks":
+            if (self.session.is_running() and not self.session.paused
+                    or self.cat_action == ("break", "mix")):
+                self.update_screen()
+            if self.current_page == "Tasks":
                 self.journal_panel.refresh_summary()
         self.timer_job = self.root.after(200, self.count_down)
 
     def update_screen(self):
+        if self.current_page == "Focus":
+            self.update_timer_view()
+        self.update_cat_view()
+
+    def update_timer_view(self):
         session = self.session
         status = session.status
         total_blocks = len(session.blocks)
@@ -494,6 +509,8 @@ class App:
         if session.paused:
             self.set_button(self.action_button, False)
 
+    def update_cat_view(self):
+        session = self.session
         now = monotonic()
         if self.cat_action == ("mood", "milk") and now - self.action_started >= 3:
             self.cat_action = None

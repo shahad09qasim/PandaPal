@@ -47,7 +47,7 @@ class MoodPanel(tk.Frame):
     def __init__(self, parent, settings, on_mood=None, on_milk=None):
         super().__init__(parent, bg=CREAM)
         root = self.winfo_toplevel()
-        if not hasattr(root, "study_style_images"):
+        if not hasattr(root, "study_styles_configured"):
             root.option_add("*Font", (FONT, 10))
             configure_style(root)
         self.columnconfigure((0, 1), weight=1, uniform="cards")

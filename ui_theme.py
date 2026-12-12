@@ -1,5 +1,4 @@
-"""Shared StudyCat colors, rounded surfaces, and control styles."""
-import math
+"""Shared StudyCat colors, surfaces, and control styles."""
 import tkinter as tk
 from tkinter import ttk
 
@@ -15,16 +14,6 @@ WARM_INK = "#6d483d"
 FONT = "Segoe UI Variable Text"
 
 
-def rounded_image(color, corner=8):
-    diameter = corner * 2 + 3
-    picture = tk.PhotoImage(width=diameter, height=diameter)
-    for y in range(diameter):
-        distance = max(corner - y, y - (diameter - corner - 1), 0)
-        inset = math.ceil(corner - math.sqrt(corner * corner - distance * distance))
-        picture.put(color, to=(inset, y, diameter - inset, y + 1))
-    return picture
-
-
 class Card(tk.Frame):
     """A solid surface with consistent padding for its contents."""
 
@@ -37,7 +26,7 @@ def configure_style(root):
     """Install shared colors and keyboard-aware flat buttons for both pages."""
     style = ttk.Style(root)
     style.theme_use("clam")
-    images = []
+    button_layout = style.layout("TButton")
     for name, colors, foreground in (
         ("Primary", ("#46705d", "#365a49", "#3f664f", "#e8ece6", "#315441"), "#ffffff"),
         ("Quiet", ("#f4eee8", "#eaded5", "#ebdbd2", "#f1ebe6", "#e3d4ca"), INK),
@@ -47,25 +36,20 @@ def configure_style(root):
         ("Nav", (CREAM, "#f0eaf5", "#eae2f2", "#f1ecea", "#e7dcf0"), INK),
         ("Mood", ("#f5f0f9", "#eee4f5", "#e6d8ef", "#f2edf4", "#e7d9ef"), "#463751"),
     ):
-        normal, active, selected, disabled, focus = [rounded_image(color) for color in colors]
-        images.extend((normal, active, selected, disabled, focus))
-        element = name + ".surface"
-        style.element_create(element, "image", normal, ("disabled", disabled),
-                             ("selected", selected), ("focus", focus), ("active", active),
-                             border=9, sticky="nsew")
-        for widget, label in (("TButton", "Button.label"), ("TRadiobutton", "Radiobutton.label")):
+        normal, active, selected, disabled, pressed = colors
+        fills = [("disabled", disabled), ("pressed", pressed),
+                 ("selected", selected), ("active", active)]
+        for widget in ("TButton", "TRadiobutton"):
             key = f"{name}.{widget}"
-            style.layout(key, [(element, {"sticky": "nsew", "children": [
-                ("Button.padding", {"sticky": "nsew", "children": [(label, {"sticky": ""})]})
-            ]})])
-            backdrop = {
-                "Hero": SAGE_LIGHT, "OnHero": SAGE_LIGHT, "Nav": CREAM, "Choice": BLUSH
-            }.get(name, PAPER)
-            style.configure(key, padding=(12, 6), background=backdrop,
+            style.layout(key, button_layout)
+            style.configure(key, padding=(14, 8), background=normal,
+                            borderwidth=0, relief="flat", bordercolor=normal,
+                            lightcolor=normal, darkcolor=normal, focuscolor=SAGE,
                             foreground=foreground, font=(FONT, 10, "bold"))
-            dim = "#52665a"
-            style.map(key, foreground=[("disabled", dim)])
-    root.study_style_images = images
+            style.map(key, background=fills, bordercolor=fills, lightcolor=fills,
+                      darkcolor=fills, relief=[("pressed", "flat")],
+                      foreground=[("disabled", "#52665a")])
+    root.study_styles_configured = True
     style.configure("TCombobox", padding=7, arrowsize=13, arrowcolor=SAGE,
                     bordercolor="#d7e3dc", lightcolor="#d7e3dc", darkcolor="#d7e3dc",
                     fieldbackground="#f2f5f2", foreground=INK, background="#f2f5f2")

@@ -12,6 +12,8 @@ class JournalPanel(tk.Frame):
         self.on_complete = on_complete
         self.on_undo = on_undo
         self.task_ids = []
+        self.rendered_rows = None
+        self.summary_values = {}
         self.columnconfigure((0, 1), weight=1, uniform="journal")
         self.rowconfigure(0, weight=1)
 
@@ -175,17 +177,23 @@ class JournalPanel(tk.Frame):
             self.on_undo()
 
     def refresh_tasks(self, selected=None):
-        selected = selected or self.selected_task_id()
-        self.task_list.delete(0, "end")
-        self.task_ids = []
+        rows = []
         for task_id, task in self.journal.visible_tasks():
-            prefix = "\u2713" if task["completed"] else "\u25cb"
+            prefix = "✓" if task["completed"] else "○"
             minutes = task.get("focus", 0) // 60
             duration = f"  ({minutes}m)" if minutes else ""
             urgent = "! " if task.get("priority") == "Urgent" else ""
             due = f"  |  {self.journal.due_label(task)}" if task.get("due") else ""
-            self.task_list.insert("end", f"{prefix}  {urgent}{task['title']}{duration}{due}")
-            self.task_ids.append(task_id)
+            rows.append((task_id, f"{prefix}  {urgent}{task['title']}{duration}{due}"))
+        if rows == self.rendered_rows and selected is None:
+            return
+
+        selected = selected or self.selected_task_id()
+        self.rendered_rows = rows
+        self.task_ids = [task_id for task_id, _ in rows]
+        self.task_list.delete(0, "end")
+        if rows:
+            self.task_list.insert("end", *(label for _, label in rows))
         if selected in self.task_ids:
             index = self.task_ids.index(selected)
             self.task_list.selection_set(index)
@@ -194,7 +202,11 @@ class JournalPanel(tk.Frame):
 
     def refresh_summary(self):
         for days, label in self.summaries.items():
-            seconds, sessions, tasks = self.journal.summary(days)
+            summary = self.journal.summary(days)
+            if self.summary_values.get(days) == summary:
+                continue
+            self.summary_values[days] = summary
+            seconds, sessions, tasks = summary
             hours, minutes = divmod(seconds // 60, 60)
             label.config(text=f"{hours}h {minutes:02d}m focus\n"
                               f"{sessions} sessions\n{tasks} tasks")
