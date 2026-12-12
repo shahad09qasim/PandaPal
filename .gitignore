@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.pyc
+
+# build tools and results (can always be rebuilt with build_exe.bat)
+.venv/
+build/
+dist/
+*.spec
+
+# PyCharm
+.idea/
